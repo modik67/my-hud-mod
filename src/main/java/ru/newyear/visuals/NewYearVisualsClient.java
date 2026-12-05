@@ -8,7 +8,6 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
-import net.minecraft.client.option.ParticlesMode;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
@@ -70,10 +69,15 @@ public class NewYearVisualsClient implements ClientModInitializer {
         return ActionResult.PASS;
     }
 
+    /** true, если в настройках игры частицы стоят на минимуме (класс не импортируем, сравниваем по имени). */
+    private static boolean minimalParticles(MinecraftClient mc) {
+        return "MINIMAL".equals(String.valueOf(mc.options.getParticles().getValue()));
+    }
+
     private static void burst(Entity e, boolean crit) {
         MinecraftClient mc = MinecraftClient.getInstance();
         ClientWorld w = mc.world;
-        if (w == null || mc.options.getParticles().getValue() == ParticlesMode.MINIMAL) return;
+        if (w == null || minimalParticles(mc)) return;
         Random r = w.random;
         double cx = e.getX(), cy = e.getY() + e.getHeight() * 0.6, cz = e.getZ();
         int n = crit ? 22 : 10;
@@ -114,7 +118,7 @@ public class NewYearVisualsClient implements ClientModInitializer {
         while (!hits.isEmpty() && now - hits.peekFirst() > 1000) hits.pollFirst();
 
         // снег не спавним, если в настройках игры частицы на минимуме
-        if (Settings.SNOW.on && mc.options.getParticles().getValue() != ParticlesMode.MINIMAL) {
+        if (Settings.SNOW.on && !minimalParticles(mc)) {
             Random r = mc.world.random;
             int n = Settings.snowDensity * 2;
             for (int i = 0; i < n; i++) {
