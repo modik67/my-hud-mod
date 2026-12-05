@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "newyearvisuals",
+  "version": "${version}",
+  "name": "New Year Visuals",
+  "description": "Новогодние визуалы для ПВП: частицы при ударе, снегопад, HUD с ударами/сек, комбо, бронёй и инфо о цели.",
+  "authors": ["you"],
+  "license": "MIT",
+  "environment": "client",
+  "entrypoints": {
+    "client": ["ru.newyear.visuals.NewYearVisualsClient"]
+  },
+  "depends": {
+    "fabricloader": ">=0.16.10",
+    "minecraft": "~1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
