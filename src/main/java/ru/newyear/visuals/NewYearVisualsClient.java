@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.event.player.AttackEntityCallback;
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.option.KeyBinding;
+import net.minecraft.client.option.ParticlesMode;
 import net.minecraft.client.util.InputUtil;
 import net.minecraft.client.world.ClientWorld;
 import net.minecraft.entity.Entity;
@@ -48,6 +49,7 @@ public class NewYearVisualsClient implements ClientModInitializer {
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
         AttackEntityCallback.EVENT.register(this::onAttack);
         HudRenderCallback.EVENT.register(Hud::render);
+        EditMode.init();
     }
 
     private ActionResult onAttack(PlayerEntity player, World world, Hand hand, Entity entity, EntityHitResult hit) {
@@ -60,7 +62,7 @@ public class NewYearVisualsClient implements ClientModInitializer {
         lastHitMs = now;
         target = living;
 
-        if (Settings.hitFx) {
+        if (Settings.HITFX.on) {
             boolean crit = player.fallDistance > 0.0F && !player.isOnGround() && !player.isClimbing()
                     && !player.isTouchingWater() && !player.hasVehicle();
             burst(entity, crit);
@@ -69,27 +71,26 @@ public class NewYearVisualsClient implements ClientModInitializer {
     }
 
     private static void burst(Entity e, boolean crit) {
-        ClientWorld w = MinecraftClient.getInstance().world;
-        if (w == null) return;
+        MinecraftClient mc = MinecraftClient.getInstance();
+        ClientWorld w = mc.world;
+        if (w == null || mc.options.getParticles().getValue() == ParticlesMode.MINIMAL) return;
         Random r = w.random;
         double cx = e.getX(), cy = e.getY() + e.getHeight() * 0.6, cz = e.getZ();
         int n = crit ? 22 : 10;
         for (int i = 0; i < n; i++) {
-            double px = cx + (r.nextDouble() - 0.5) * 0.6;
-            double py = cy + (r.nextDouble() - 0.5) * 0.6;
-            double pz = cz + (r.nextDouble() - 0.5) * 0.6;
-            double vx = (r.nextDouble() - 0.5) * 0.4;
-            double vy = r.nextDouble() * 0.3;
-            double vz = (r.nextDouble() - 0.5) * 0.4;
             ParticleEffect fx;
             if (i % 3 == 0) {
+                if (!Settings.F_SNOW.on) continue;
                 fx = ParticleTypes.SNOWFLAKE;
             } else {
+                if (!Settings.F_DUST.on) continue;
                 fx = new DustParticleEffect(COLORS[i % 3], 1.0f);
             }
-            w.addParticle(fx, px, py, pz, vx, vy, vz);
+            w.addParticle(fx,
+                    cx + (r.nextDouble() - 0.5) * 0.6, cy + (r.nextDouble() - 0.5) * 0.6, cz + (r.nextDouble() - 0.5) * 0.6,
+                    (r.nextDouble() - 0.5) * 0.4, r.nextDouble() * 0.3, (r.nextDouble() - 0.5) * 0.4);
         }
-        if (crit) {
+        if (crit && Settings.F_CRIT.on) {
             for (int i = 0; i < 8; i++) {
                 w.addParticle(ParticleTypes.FIREWORK, cx, cy, cz,
                         (r.nextDouble() - 0.5) * 0.5, r.nextDouble() * 0.4, (r.nextDouble() - 0.5) * 0.5);
@@ -112,7 +113,8 @@ public class NewYearVisualsClient implements ClientModInitializer {
         if (now - lastHitMs > 3000) combo = 0;
         while (!hits.isEmpty() && now - hits.peekFirst() > 1000) hits.pollFirst();
 
-        if (Settings.snow) {
+        // снег не спавним, если в настройках игры частицы на минимуме
+        if (Settings.SNOW.on && mc.options.getParticles().getValue() != ParticlesMode.MINIMAL) {
             Random r = mc.world.random;
             int n = Settings.snowDensity * 2;
             for (int i = 0; i < n; i++) {

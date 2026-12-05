@@ -4,7 +4,7 @@ import net.minecraft.client.gui.DrawContext;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 
-/** Рисование скруглённых фигур (всё построчно через fill). */
+/** Рисование скруглённых фигур (построчно через fill, закруглённые края кэшируются). */
 public final class Draw {
     public static final int RED = 0xFFE62832;
     public static final int GREEN = 0xFF32C850;
@@ -13,26 +13,47 @@ public final class Draw {
     public static final int GRAY = 0xFF9AA4B5;
     public static final int PANEL = 0xB4101826;
 
+    private static final int[][] INSETS = new int[41][];
+
     private Draw() {}
+
+    private static int[] insets(int rr) {
+        int[] a = INSETS[rr];
+        if (a == null) {
+            a = new int[rr];
+            for (int i = 0; i < rr; i++) {
+                double dy = rr - i - 0.5;
+                a[i] = (int) Math.round(rr - Math.sqrt(rr * (double) rr - dy * dy));
+            }
+            INSETS[rr] = a;
+        }
+        return a;
+    }
 
     public static void roundRect(DrawContext c, int x, int y, int w, int h, int r, int color) {
         if (w <= 0 || h <= 0) return;
-        int rr = Math.min(r, Math.min(w, h) / 2);
+        int rr = Math.min(40, Math.min(r, Math.min(w, h) / 2));
         if (rr <= 0) {
             c.fill(x, y, x + w, y + h, color);
             return;
         }
+        int[] in = insets(rr);
         c.fill(x, y + rr, x + w, y + h - rr, color);
         for (int i = 0; i < rr; i++) {
-            double dy = rr - i - 0.5;
-            int inset = (int) Math.round(rr - Math.sqrt(rr * (double) rr - dy * dy));
-            c.fill(x + inset, y + i, x + w - inset, y + i + 1, color);
-            c.fill(x + inset, y + h - i - 1, x + w - inset, y + h - i, color);
+            c.fill(x + in[i], y + i, x + w - in[i], y + i + 1, color);
+            c.fill(x + in[i], y + h - i - 1, x + w - in[i], y + h - i, color);
         }
     }
 
     public static void circle(DrawContext c, int cx, int cy, int r, int color) {
         roundRect(c, cx - r, cy - r, r * 2, r * 2, r, color);
+    }
+
+    public static void border(DrawContext c, int x, int y, int w, int h, int color) {
+        c.fill(x, y, x + w, y + 1, color);
+        c.fill(x, y + h - 1, x + w, y + h, color);
+        c.fill(x, y + 1, x + 1, y + h - 1, color);
+        c.fill(x + w - 1, y + 1, x + w, y + h - 1, color);
     }
 
     /** Текст с буквами по очереди красного, зелёного и золотого цвета. */

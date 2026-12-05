@@ -6,46 +6,66 @@ import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
-import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
-/** Меню на Right Shift: скруглённые карточки с переключателями. */
+/**
+ * Меню на Right Shift. ЛКМ по карточке — вкл/выкл, ПКМ — дополнительные настройки модуля.
+ */
 public class MenuScreen extends Screen {
-    private record Mod(Supplier<String> label, BooleanSupplier state, Runnable click) {}
+    /** Пункт настроек: flag != null — переключатель, иначе кнопка (click). */
+    public record Opt(Supplier<String> label, Settings.Flag flag, Runnable click) {}
 
-    private static final int PW = 360;
+    private record Mod(String label, Settings.Flag flag, Runnable action, List<Opt> subs) {}
+
+    private static final int PW = 384;
     private static final int ROW_H = 22;
     private static final int GAP = 4;
-    private static final int COL_W = 164;
+    private static final int COL_W = 176;
 
     private final List<Mod> mods = new ArrayList<>();
     private int px, py, ph;
 
-    public MenuScreen() {
-        super(Text.literal("NewYear Client"));
-        toggle("Центральный HUD", () -> Settings.hud, v -> Settings.hud = v);
-        toggle("Статистика боя", () -> Settings.combat, v -> Settings.combat = v);
-        toggle("FPS / пинг / XYZ", () -> Settings.info, v -> Settings.info = v);
-        toggle("Эффекты зелий", () -> Settings.effects, v -> Settings.effects = v);
-        toggle("Броня и прочность", () -> Settings.armor, v -> Settings.armor = v);
-        toggle("Клавиши (WASD)", () -> Settings.keys, v -> Settings.keys = v);
-        toggle("Инфо о цели", () -> Settings.target, v -> Settings.target = v);
-        toggle("Частицы при ударе", () -> Settings.hitFx, v -> Settings.hitFx = v);
-        toggle("Снегопад", () -> Settings.snow, v -> Settings.snow = v);
-        mods.add(new Mod(() -> "Плотность снега: " + Settings.snowDensity, null,
-                () -> Settings.snowDensity = Settings.snowDensity % 3 + 1));
-        toggle("Гирлянда сверху", () -> Settings.lights, v -> Settings.lights = v);
+    static Opt opt(String name, Settings.Flag f) {
+        return new Opt(() -> name, f, null);
     }
 
-    private void toggle(String name, BooleanSupplier get, Consumer<Boolean> set) {
-        mods.add(new Mod(() -> name, get, () -> set.accept(!get.getAsBoolean())));
+    public MenuScreen() {
+        super(Text.literal("NewYear Client"));
+        mods.add(new Mod("Центральный HUD", Settings.HUD, null, List.of(
+                opt("Название клиента", Settings.C_NAME), opt("Ник игрока", Settings.C_USER),
+                opt("Таймер до Нового года", Settings.C_TIMER), opt("Статистика боя", Settings.COMBAT))));
+        mods.add(new Mod("FPS / пинг / XYZ", Settings.INFO, null, List.of(
+                opt("FPS", Settings.I_FPS), opt("Пинг", Settings.I_PING),
+                opt("Координаты", Settings.I_XYZ), opt("Направление", Settings.I_DIR))));
+        mods.add(new Mod("Эффекты зелий", Settings.EFFECTS, null, List.of(
+                opt("Таймеры", Settings.E_TIMER), opt("Уровень эффекта", Settings.E_LEVEL))));
+        mods.add(new Mod("Броня", Settings.ARMOR, null, List.of(
+                opt("Проценты", Settings.A_PCT), opt("Полоска прочности", Settings.A_BAR))));
+        mods.add(new Mod("Клавиши", Settings.KEYS, null, List.of(
+                opt("Кнопки мыши", Settings.K_MOUSE), opt("CPS", Settings.K_CPS))));
+        mods.add(new Mod("Инфо о цели", Settings.TARGET, null, List.of(
+                opt("Имя", Settings.T_NAME), opt("Здоровье числом", Settings.T_HP),
+                opt("Полоска здоровья", Settings.T_BAR))));
+        mods.add(new Mod("Частицы при ударе", Settings.HITFX, null, List.of(
+                opt("Снежинки", Settings.F_SNOW), opt("Цветные огоньки", Settings.F_DUST),
+                opt("Искры при крите", Settings.F_CRIT))));
+        mods.add(new Mod("Снегопад", Settings.SNOW, null, List.of(
+                new Opt(() -> "Плотность снега: " + Settings.snowDensity, null,
+                        () -> Settings.snowDensity = Settings.snowDensity % 3 + 1))));
+        mods.add(new Mod("Гирлянда сверху", Settings.LIGHTS, null, List.of(
+                opt("Мигание", Settings.L_BLINK), opt("Провод", Settings.L_WIRE))));
+        mods.add(new Mod("Сбросить позиции HUD", null, () -> {
+            Arrays.fill(Settings.dx, 0);
+            Arrays.fill(Settings.dy, 0);
+            Settings.save();
+        }, List.of()));
     }
 
     private void layout() {
         int rows = (mods.size() + 1) / 2;
-        ph = 56 + rows * (ROW_H + GAP) + 12;
+        ph = 56 + rows * (ROW_H + GAP) + 26;
         px = (width - PW) / 2;
         py = (height - ph) / 2;
     }
@@ -75,7 +95,7 @@ public class MenuScreen extends Screen {
         Draw.roundRect(ctx, px, py, PW, ph, 16, 0xF0101826);
         ctx.drawText(textRenderer, Draw.festive("NewYear Client"), px + 16, py + 14, Draw.WHITE, true);
         String user = client != null ? client.getSession().getUsername() : "";
-        ctx.drawText(textRenderer, "Привет, " + user + "!  Right Shift — закрыть", px + 16, py + 30, Draw.GRAY, false);
+        ctx.drawText(textRenderer, "Привет, " + user + "!", px + 16, py + 30, Draw.GRAY, false);
         Draw.circle(ctx, px + PW - 52, py + 20, 3, Draw.RED);
         Draw.circle(ctx, px + PW - 42, py + 20, 3, Draw.GREEN);
 
@@ -89,33 +109,44 @@ public class MenuScreen extends Screen {
             int rx = rowX(i), ry = rowY(i);
             boolean hover = inside(mouseX, mouseY, rx, ry, COL_W, ROW_H);
             Draw.roundRect(ctx, rx, ry, COL_W, ROW_H, 11, hover ? 0xFF222F47 : 0xFF182236);
-            ctx.drawText(textRenderer, m.label().get(), rx + 10, ry + 7, Draw.WHITE, false);
-            if (m.state() == null) {
+            ctx.drawText(textRenderer, m.label(), rx + 10, ry + 7, Draw.WHITE, false);
+            if (!m.subs().isEmpty()) {
+                for (int d = 0; d < 3; d++) Draw.circle(ctx, rx + COL_W - 56 + d * 5, ry + ROW_H / 2, 1, Draw.GRAY);
+            }
+            if (m.flag() == null) {
                 Draw.circle(ctx, rx + COL_W - 16, ry + ROW_H / 2, 7, Draw.GOLD);
                 ctx.drawText(textRenderer, "+", rx + COL_W - 19, ry + 7, 0xFF101826, false);
             } else {
-                boolean on = m.state().getAsBoolean();
+                boolean on = m.flag().on;
                 int sx = rx + COL_W - 34, sy = ry + (ROW_H - 12) / 2;
                 Draw.roundRect(ctx, sx, sy, 26, 12, 6, on ? Draw.GREEN : 0xFF3A4254);
                 Draw.circle(ctx, on ? sx + 20 : sx + 6, sy + 6, 4, Draw.WHITE);
             }
         }
+
+        String hint = "ЛКМ — вкл/выкл   •   ПКМ — настройки   •   В чате можно двигать HUD";
+        ctx.drawText(textRenderer, hint, px + (PW - textRenderer.getWidth(hint)) / 2, py + ph - 18, Draw.GRAY, false);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (button == 0) {
-            layout();
-            int closeX = px + PW - 22, closeY = py + 20;
-            if (inside(mouseX, mouseY, closeX - 8, closeY - 8, 16, 16)) {
-                close();
+        layout();
+        int closeX = px + PW - 22, closeY = py + 20;
+        if (button == 0 && inside(mouseX, mouseY, closeX - 8, closeY - 8, 16, 16)) {
+            close();
+            return true;
+        }
+        for (int i = 0; i < mods.size(); i++) {
+            if (!inside(mouseX, mouseY, rowX(i), rowY(i), COL_W, ROW_H)) continue;
+            Mod m = mods.get(i);
+            if (button == 0) {
+                if (m.flag() != null) m.flag().toggle();
+                else if (m.action() != null) m.action().run();
                 return true;
             }
-            for (int i = 0; i < mods.size(); i++) {
-                if (inside(mouseX, mouseY, rowX(i), rowY(i), COL_W, ROW_H)) {
-                    mods.get(i).click().run();
-                    return true;
-                }
+            if (button == 1 && !m.subs().isEmpty()) {
+                client.setScreen(new SubScreen(this, m.label(), m.subs()));
+                return true;
             }
         }
         return super.mouseClicked(mouseX, mouseY, button);
