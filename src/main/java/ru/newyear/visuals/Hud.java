@@ -11,21 +11,25 @@ import net.minecraft.client.render.RenderTickCounter;
 import net.minecraft.entity.EquipmentSlot;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.effect.StatusEffectInstance;
+import net.minecraft.entity.player.PlayerInventory;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
+import net.minecraft.item.Items;
 import net.minecraft.text.MutableText;
 import net.minecraft.text.Text;
 import org.lwjgl.glfw.GLFW;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
 
 public final class Hud {
-    public static final int N = 6;
-    public static final int CENTER = 0, INFO = 1, EFFECTS = 2, ARMOR = 3, KEYS = 4, TARGET = 5;
-    public static final String[] NAMES = {"HUD", "Инфо", "Эффекты", "Броня", "Клавиши", "Цель"};
+    public static final int N = 7;
+    public static final int CENTER = 0, INFO = 1, EFFECTS = 2, ARMOR = 3, KEYS = 4, TARGET = 5, COUNTERS = 6;
+    public static final String[] NAMES = {"HUD", "Инфо", "Эффекты", "Броня", "Клавиши", "Цель", "Счётчики"};
     /** Последние нарисованные прямоугольники элементов: x, y, ширина, высота. */
     public static final int[][] RECT = new int[N][4];
     /** Позиция элемента по умолчанию (без смещения). */
@@ -40,7 +44,7 @@ public final class Hud {
 
     // кэши, чтобы не собирать строки каждый кадр
     private static long infoAt, effAt, cdAt;
-    private static final String[] infoLines = new String[4];
+    private static final String[] infoLines = new String[5];
     private static int infoN, infoW;
     private static final String[] effLines = new String[8];
     private static final boolean[] effGood = new boolean[8];
@@ -90,13 +94,14 @@ public final class Hud {
         long now = System.currentTimeMillis();
 
         if (Settings.KEYS.on && Settings.K_CPS.on) pollCps(mc, now);
-        if (Settings.LIGHTS.on) lights(ctx, w, now);
+        if (Settings.LIGHTS.on && Settings.boostLevel() < 2) lights(ctx, w, now);
         if (Settings.HUD.on) centerHud(ctx, mc, tr, w, h, now);
         if (Settings.INFO.on) infoPanel(ctx, mc, tr, p, w, h, now);
         if (Settings.EFFECTS.on) effectsPanel(ctx, tr, p, w, h, now);
         if (Settings.ARMOR.on) armorPanel(ctx, tr, p, w, h);
         if (Settings.KEYS.on) keystrokes(ctx, mc, tr, w, h, now);
         if (Settings.TARGET.on) targetPanel(ctx, tr, p, w, h, now);
+        if (Settings.COUNTERS.on) countersPanel(ctx, tr, p, w, h, now);
     }
 
     // ---------- гирлянда сверху ----------
@@ -243,6 +248,10 @@ public final class Hud {
                 infoLines[infoN++] = "Пинг: " + ping + " мс";
             }
             if (Settings.I_XYZ.on) infoLines[infoN++] = "XYZ: " + p.getBlockX() + " " + p.getBlockY() + " " + p.getBlockZ();
+            if (Settings.I_TIME.on) {
+                LocalTime lt = LocalTime.now();
+                infoLines[infoN++] = String.format("Время: %02d:%02d", lt.getHour(), lt.getMinute());
+            }
             if (Settings.I_DIR.on) {
                 String d = switch (p.getHorizontalFacing()) {
                     case NORTH -> "Север";
@@ -387,6 +396,51 @@ public final class Hud {
         Draw.roundRect(ctx, x, y, kw, kh, 7, down ? 0xE6FFFFFF : Draw.PANEL);
         ctx.drawText(tr, label, x + (kw - tr.getWidth(label)) / 2, y + (kh - 8) / 2,
                 down ? 0xFF101826 : Draw.WHITE, false);
+    }
+
+    // ---------- счётчики: тотемы, яблоки, жемчуг, кристаллы ----------
+    private static ItemStack[] ctIcons;
+    private static final int[] ctCount = new int[4];
+    private static final boolean[] ctOn = new boolean[4];
+    private static long ctAt;
+
+    private static void countersPanel(DrawContext ctx, TextRenderer tr, ClientPlayerEntity p,
+                                      int w, int h, long now) {
+        if (ctIcons == null) {
+            ctIcons = new ItemStack[]{new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.GOLDEN_APPLE),
+                    new ItemStack(Items.ENDER_PEARL), new ItemStack(Items.END_CRYSTAL)};
+        }
+        if (now - ctAt > 250) {
+            ctAt = now;
+            Arrays.fill(ctCount, 0);
+            PlayerInventory inv = p.getInventory();
+            for (int i = 0; i < inv.size(); i++) {
+                ItemStack s = inv.getStack(i);
+                if (s.isEmpty()) continue;
+                Item it = s.getItem();
+                if (it == Items.TOTEM_OF_UNDYING) ctCount[0] += s.getCount();
+                else if (it == Items.GOLDEN_APPLE || it == Items.ENCHANTED_GOLDEN_APPLE) ctCount[1] += s.getCount();
+                else if (it == Items.ENDER_PEARL) ctCount[2] += s.getCount();
+                else if (it == Items.END_CRYSTAL) ctCount[3] += s.getCount();
+            }
+        }
+        ctOn[0] = Settings.CT_TOTEM.on;
+        ctOn[1] = Settings.CT_GAPPLE.on;
+        ctOn[2] = Settings.CT_PEARL.on;
+        ctOn[3] = Settings.CT_CRYSTAL.on;
+        int n = 0;
+        for (boolean b : ctOn) if (b) n++;
+        if (n == 0) return;
+        int[] r = place(COUNTERS, 8, h / 2 - 20, 44, n * 24 - 4, w, h);
+        int y = r[1];
+        for (int i = 0; i < 4; i++) {
+            if (!ctOn[i]) continue;
+            Draw.roundRect(ctx, r[0], y, 44, 20, 10, Draw.PANEL);
+            ctx.drawItem(ctIcons[i], r[0] + 3, y + 2);
+            ctx.drawText(tr, String.valueOf(ctCount[i]), r[0] + 22, y + 6,
+                    ctCount[i] == 0 ? 0xFF7A8294 : Draw.WHITE, true);
+            y += 24;
+        }
     }
 
     // ---------- цель (невидимых не показываем) ----------

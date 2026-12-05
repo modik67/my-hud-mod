@@ -70,12 +70,34 @@ public final class Settings {
     public static final Flag L_BLINK = new Flag("l_blink", true);
     public static final Flag L_WIRE = new Flag("l_wire", true);
 
+    // новые модули
+    public static final Flag I_TIME = new Flag("i_time", false);
+    public static final Flag COUNTERS = new Flag("counters", true);
+    public static final Flag CT_TOTEM = new Flag("ct_totem", true);
+    public static final Flag CT_GAPPLE = new Flag("ct_gapple", true);
+    public static final Flag CT_PEARL = new Flag("ct_pearl", true);
+    public static final Flag CT_CRYSTAL = new Flag("ct_crystal", true);
+    public static final Flag FPSBOOST = new Flag("fpsboost", false);
+    public static final Flag BG_LIMIT = new Flag("bg_limit", false);
+    public static final Flag ZOOM = new Flag("zoom", true);
+    public static final Flag SWING = new Flag("swing", false);
+
     public static int snowDensity = 2;
+    /** 1 = баланс, 2 = максимум */
+    public static int fpsLevel = 1;
+    /** 1 = быстрая, 2 = очень быстрая, 3 = медленная */
+    public static int swingMode = 1;
+    public static int zoomFov = 30;
     /** Смещения перетаскиваемых элементов HUD (в пикселях интерфейса). */
-    public static final int[] dx = new int[6];
-    public static final int[] dy = new int[6];
+    public static final int[] dx = new int[8];
+    public static final int[] dy = new int[8];
 
     private Settings() {}
+
+    /** 0 = FPS Boost выключен, иначе 1 или 2. */
+    public static int boostLevel() {
+        return FPSBOOST.on ? fpsLevel : 0;
+    }
 
     private static Path file() {
         return FabricLoader.getInstance().getConfigDir().resolve("newyearclient.properties");
@@ -103,6 +125,9 @@ public final class Settings {
             if (v != null) fl.on = Boolean.parseBoolean(v);
         }
         snowDensity = Math.max(1, Math.min(3, num(p, "snowDensity", 2)));
+        fpsLevel = Math.max(1, Math.min(2, num(p, "fpsLevel", 1)));
+        swingMode = Math.max(1, Math.min(3, num(p, "swingMode", 1)));
+        zoomFov = Math.max(30, Math.min(70, num(p, "zoomFov", 30)));
         for (int i = 0; i < dx.length; i++) {
             dx[i] = num(p, "dx" + i, 0);
             dy[i] = num(p, "dy" + i, 0);
@@ -113,6 +138,9 @@ public final class Settings {
         Properties p = new Properties();
         for (Flag fl : ALL) p.setProperty(fl.key, String.valueOf(fl.on));
         p.setProperty("snowDensity", String.valueOf(snowDensity));
+        p.setProperty("fpsLevel", String.valueOf(fpsLevel));
+        p.setProperty("swingMode", String.valueOf(swingMode));
+        p.setProperty("zoomFov", String.valueOf(zoomFov));
         for (int i = 0; i < dx.length; i++) {
             p.setProperty("dx" + i, String.valueOf(dx[i]));
             p.setProperty("dy" + i, String.valueOf(dy[i]));
