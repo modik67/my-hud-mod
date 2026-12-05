@@ -1,6 +1,4 @@
 {
-  "category.newyearvisuals": "New Year Visuals",
-  "key.newyearvisuals.hud": "Toggle HUD",
-  "key.newyearvisuals.snow": "Toggle snowfall",
-  "key.newyearvisuals.hit": "Toggle hit particles"
+  "category.newyearvisuals": "NewYear Client",
+  "key.newyearvisuals.menu": "Open menu"
 }

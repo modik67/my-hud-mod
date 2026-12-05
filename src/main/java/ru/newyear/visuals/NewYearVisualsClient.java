@@ -16,7 +16,6 @@ import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.particle.DustParticleEffect;
 import net.minecraft.particle.ParticleEffect;
 import net.minecraft.particle.ParticleTypes;
-import net.minecraft.text.Text;
 import net.minecraft.util.ActionResult;
 import net.minecraft.util.Hand;
 import net.minecraft.util.hit.EntityHitResult;
@@ -28,35 +27,23 @@ import org.lwjgl.glfw.GLFW;
 import java.util.ArrayDeque;
 import java.util.Deque;
 
-/**
- * Новогодние визуалы (только клиент, только косметика и информация):
- *  - частицы-огоньки при ударе (больше при крите)
- *  - мягкий снегопад вокруг игрока
- *  - HUD: удары/сек, комбо, прочность брони, инфо о цели
- */
+/** NewYear Client: только клиентская косметика и информация. Меню: Right Shift. */
 public class NewYearVisualsClient implements ClientModInitializer {
-    public static boolean hudOn = true;
-    public static boolean snowOn = true;
-    public static boolean hitFxOn = true;
-
     public static final Deque<Long> hits = new ArrayDeque<>();
     public static int combo = 0;
     public static long lastHitMs = 0;
     public static LivingEntity target = null;
 
     private static int lastHurtTime = 0;
-    private static KeyBinding hudKey, snowKey, hitKey;
+    private static KeyBinding menuKey;
 
-    private static final int[] COLORS = {0xE62832, 0x32C850, 0xFFD23C}; // красный, зелёный, золотой
+    private static final int[] COLORS = {0xE62832, 0x32C850, 0xFFD23C};
 
     @Override
     public void onInitializeClient() {
-        hudKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.newyearvisuals.hud", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_J, "category.newyearvisuals"));
-        snowKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.newyearvisuals.snow", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, "category.newyearvisuals"));
-        hitKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
-                "key.newyearvisuals.hit", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_U, "category.newyearvisuals"));
+        Settings.load();
+        menuKey = KeyBindingHelper.registerKeyBinding(new KeyBinding(
+                "key.newyearvisuals.menu", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, "category.newyearvisuals"));
 
         ClientTickEvents.END_CLIENT_TICK.register(this::onTick);
         AttackEntityCallback.EVENT.register(this::onAttack);
@@ -73,7 +60,7 @@ public class NewYearVisualsClient implements ClientModInitializer {
         lastHitMs = now;
         target = living;
 
-        if (hitFxOn) {
+        if (Settings.hitFx) {
             boolean crit = player.fallDistance > 0.0F && !player.isOnGround() && !player.isClimbing()
                     && !player.isTouchingWater() && !player.hasVehicle();
             burst(entity, crit);
@@ -114,9 +101,9 @@ public class NewYearVisualsClient implements ClientModInitializer {
         ClientPlayerEntity p = mc.player;
         if (p == null || mc.world == null) return;
 
-        while (hudKey.wasPressed()) { hudOn = !hudOn; notice(mc, "HUD", hudOn); }
-        while (snowKey.wasPressed()) { snowOn = !snowOn; notice(mc, "Снегопад", snowOn); }
-        while (hitKey.wasPressed()) { hitFxOn = !hitFxOn; notice(mc, "Частицы при ударе", hitFxOn); }
+        while (menuKey.wasPressed()) {
+            if (mc.currentScreen == null) mc.setScreen(new MenuScreen());
+        }
 
         // комбо сбрасывается, когда по тебе попали, или через 3 секунды без ударов
         if (p.hurtTime > lastHurtTime) combo = 0;
@@ -125,9 +112,10 @@ public class NewYearVisualsClient implements ClientModInitializer {
         if (now - lastHitMs > 3000) combo = 0;
         while (!hits.isEmpty() && now - hits.peekFirst() > 1000) hits.pollFirst();
 
-        if (snowOn) {
+        if (Settings.snow) {
             Random r = mc.world.random;
-            for (int i = 0; i < 4; i++) {
+            int n = Settings.snowDensity * 2;
+            for (int i = 0; i < n; i++) {
                 double x = p.getX() + (r.nextDouble() - 0.5) * 16;
                 double y = p.getY() + 2 + r.nextDouble() * 6;
                 double z = p.getZ() + (r.nextDouble() - 0.5) * 16;
@@ -135,12 +123,6 @@ public class NewYearVisualsClient implements ClientModInitializer {
                     mc.world.addParticle(ParticleTypes.SNOWFLAKE, x, y, z, 0, -0.04, 0);
                 }
             }
-        }
-    }
-
-    private static void notice(MinecraftClient mc, String name, boolean on) {
-        if (mc.player != null) {
-            mc.player.sendMessage(Text.literal("New Year Visuals: " + name + (on ? " — вкл" : " — выкл")), true);
         }
     }
 }
